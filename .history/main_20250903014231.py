@@ -1,0 +1,136 @@
+# from agents import Agent,Runner,OpenAIChatCompletionsModel,AsyncOpenAI,set_tracing_disabled,function_tool
+# from dotenv import load_dotenv
+# import requests
+# import asyncio
+# import os
+
+
+# load_dotenv(override=True)
+# set_tracing_disabled(disabled=True)
+# gemini_api = os.getenv("GEMINI_API_KEY")
+# weather_api = os.getenv("WEATHER_API_KEY")
+# if not gemini_api:
+#     raise ValueError("Gemini api is not found")
+
+# names = ["Karachi","Lahore","Islamabad","Pindi","Sindh","Peshawar","Kashmir"]
+
+# @function_tool
+# def get_weather(city:str = names) -> str :
+#     print("Weather Tool Fire...")
+
+#     url = " http://api.weatherapi.com/v1/current.json"
+
+#     params = {
+       
+#        "q":city,
+#         "key":weather_api
+
+
+#   }
+     
+#     try:
+     
+#      Response = requests.get(url,params=params)
+#      Response.raise_for_status()
+#      data = Response.json()
+
+
+#      temp = data["current"]["temp_c"]
+#      des = data["current"]["condition"]["text"]
+
+#      return f"The Current {city} temperature {temp} is {des}"
+    
+#     except Exception :
+#        return f"The current temperature not found"
+    
+
+# @function_tool
+# def plus(a,b):
+#    print("Plus Tool Fire...")
+#    return f"The answer is {a + b}"
+   
+    
+
+# client = AsyncOpenAI(api_key=gemini_api,base_url="https://generativelanguage.googleapis.com/v1beta/openai/")
+
+# Model = OpenAIChatCompletionsModel(model="gemini-2.5-flash",openai_client=client)
+
+# agent = Agent(name="Ratan lal",instructions="You are a helpful Assistant",model=Model,tools=[get_weather,plus])
+
+# async def main():
+#     result = await Runner.run(starting_agent=agent,input=input("Enter your Sentences::"))
+#     print(result.final_output)
+
+# if __name__ == "__main__":
+#     asyncio.run(main())
+
+
+
+from openai import OpenAI
+from agents import Agent,Runner,OpenAIChatCompletionsModel,AsyncOpenAI,set_tracing_disabled,function_tool
+from dotenv import load_dotenv
+import os
+
+
+
+load_dotenv(override=True)
+set_tracing_disabled(disabled=True)
+gemini_api = os.getenv("GEMINI_API_KEY")
+weather_api = os.getenv("WEATHER_API_KEY")
+if not gemini_api:
+    raise ValueError("Gemini api is not found")
+  
+client = AsyncOpenAI(api_key=gemini_api,base_url="https://generativelanguage.googleapis.com/v1beta/openai/")
+
+Model = OpenAIChatCompletionsModel(model="gemini-2.5-flash",openai_client=client)
+
+# --------- TOOLS ----------
+@function_tool
+def track_order(order_id: str) -> str:
+    """Track order status by order ID"""
+    orders = {
+        "123": "Order 123 is in transit, expected delivery in 2 days.",
+        "456": "Order 456 has been delivered.",
+    }
+    return orders.get(order_id, "Sorry, order not found.")
+
+@function_tool
+def fetch_faq(query: str) -> str:
+    """Answer common customer questions"""
+    faqs = {
+        "return policy": "You can return items within 30 days.",
+        "shipping": "Standard shipping takes 3-5 business days.",
+    }
+    for key, value in faqs.items():
+        if key in query.lower():
+            return value
+    return "No matching FAQ found."
+
+@function_tool
+def escalate_to_human(issue: str) -> str:
+    """Escalate to human support agent"""
+    return f"Escalating to a human agent. [ISSUE: {issue}]"
+
+# --------- AGENT ----------
+support_agent = Agent(
+    name="Customer Support Bot",
+    instructions=(
+        "You are a helpful support bot. "
+        "Answer simple queries with FAQ tool, use order tracking tool if order ID given, "
+        "and escalate if the query is complex or negative sentiment."
+    ),
+    tools=[track_order, fetch_faq, escalate_to_human], model=M
+)
+
+# --------- RUN DEMO ----------
+if __name__ == "__main__":
+    queries = [
+        "Hi, what is your return policy?",
+        "Please track my order 123",
+        "I am very angry about your service!"
+    ]
+    for q in queries:
+        response = Runner.run_sync(starting_agent=support_agent, input=q)
+        print(f"User: {q}")
+        print(f"Bot: {response.output_text}")
+        print("-" * 40)
